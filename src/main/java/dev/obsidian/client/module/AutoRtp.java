@@ -39,6 +39,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -600,7 +601,9 @@ public class AutoRtp extends Module {
         alarmActive = false;
         muteUntil = System.currentTimeMillis() + alarmMuteSeconds.get() * 1000L;
         Minecraft mc = Minecraft.getInstance();
-        mc.getSoundManager().stopAll();
+        // Nur die eigenen Alarm-Toene stoppen (stopAll gibt es in den Mojang-Mappings von 1.21.11 nicht)
+        for (SimpleSoundInstance si : alarmSounds) mc.getSoundManager().stop(si);
+        alarmSounds.clear();
         if (mc.gui != null) {
             mc.gui.clearTitles();
             mc.gui.setOverlayMessage(Component.literal("Alarm beendet").withStyle(ChatFormatting.GREEN), false);
@@ -649,8 +652,14 @@ public class AutoRtp extends Module {
         }
     }
 
-    private static void play(Minecraft mc, SoundEvent sound, float pitch, float volume) {
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+    /** Gespielte Alarm-Toene, damit "Alarm beenden" sie sofort stoppen kann. */
+    private final List<SimpleSoundInstance> alarmSounds = new ArrayList<>();
+
+    private void play(Minecraft mc, SoundEvent sound, float pitch, float volume) {
+        SimpleSoundInstance si = SimpleSoundInstance.forUI(sound, pitch, volume);
+        alarmSounds.add(si);
+        if (alarmSounds.size() > 64) alarmSounds.remove(0);
+        mc.getSoundManager().play(si);
     }
 
     // ---------------- Anzeige oben ----------------
